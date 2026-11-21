@@ -1,0 +1,23 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: pytest -q
+      - name: Demo run (clean week, then one injected fault must be caught)
+        run: |
+          export FEED_DOCTOR_HOME=$RUNNER_TEMP/fd
+          python -m feed_doctor generate
+          python -m feed_doctor run
+          python -m feed_doctor inject tz_shift --date 2026-11-08
+          if python -m feed_doctor run; then echo "the broken feed was not caught"; exit 1; fi

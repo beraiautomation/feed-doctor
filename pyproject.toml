@@ -1,0 +1,20 @@
+[project]
+name = "feed-doctor"
+version = "0.1.0"
+description = "A small EMR lakehouse that breaks on purpose, and an agent that diagnoses it."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = ["polars>=1.20", "deltalake>=1.0", "pyarrow>=16"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.setuptools]
+packages = ["feed_doctor"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
