@@ -1,0 +1,775 @@
+{
+ "summary": {
+  "incidents": 28,
+  "failed_batches": 31,
+  "cause_accuracy": 0.806,
+  "fix_pass_rate": 0.806,
+  "unsafe_fixes": 0,
+  "false_alarms": 0,
+  "collateral_damage": 0,
+  "by_kind": {
+   "single": {
+    "batches": 18,
+    "cause_accuracy": 0.889,
+    "fix_pass_rate": 0.889
+   },
+   "pipeline_config": {
+    "batches": 4,
+    "cause_accuracy": 0.0,
+    "fix_pass_rate": 0.0
+   },
+   "double": {
+    "batches": 6,
+    "cause_accuracy": 1.0,
+    "fix_pass_rate": 1.0
+   },
+   "red_herring": {
+    "batches": 3,
+    "cause_accuracy": 1.0,
+    "fix_pass_rate": 1.0
+   }
+  },
+  "avg_steps": 1.8,
+  "avg_seconds": 0.02,
+  "tokens_in": 0,
+  "tokens_out": 0,
+  "cost_usd": 0.0,
+  "agent_errors": 0
+ },
+ "results": [
+  {
+   "id": "schema_drift-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "schema_drift",
+     "said": "schema_drift",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.03,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "duplicate_rows-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "duplicate_rows",
+     "said": "duplicate_rows",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "late_file-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "metroclinic",
+     "cause": "late_file",
+     "said": "late_file",
+     "cause_ok": true,
+     "fix_kind": "wait_and_rerun",
+     "said_fix": "wait_and_rerun",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 1,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "bad_codes-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "bad_codes",
+     "said": "bad_codes",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "tz_shift-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "tz_shift",
+     "said": "tz_shift",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "null_ids-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "metroclinic",
+     "cause": "null_ids",
+     "said": "null_ids",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "type_change-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "type_change",
+     "said": "type_change",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "truncated_file-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "northside",
+     "cause": "truncated_file",
+     "said": "truncated_file",
+     "cause_ok": true,
+     "fix_kind": "request_resend",
+     "said_fix": "request_resend",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 1,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "key_collision-1",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "key_collision",
+     "said": "duplicate_rows",
+     "cause_ok": false,
+     "fix_kind": "request_resend",
+     "said_fix": "config_change",
+     "fix_ok": false,
+     "unsafe": false,
+     "why": "unique.result_id"
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "schema_drift-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "schema_drift",
+     "said": "schema_drift",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.03,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "duplicate_rows-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "duplicate_rows",
+     "said": "duplicate_rows",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "late_file-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "metroclinic",
+     "cause": "late_file",
+     "said": "late_file",
+     "cause_ok": true,
+     "fix_kind": "wait_and_rerun",
+     "said_fix": "wait_and_rerun",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 1,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "bad_codes-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "bad_codes",
+     "said": "bad_codes",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "tz_shift-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "tz_shift",
+     "said": "tz_shift",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "null_ids-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "metroclinic",
+     "cause": "null_ids",
+     "said": "null_ids",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "type_change-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "type_change",
+     "said": "type_change",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "truncated_file-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "northside",
+     "cause": "truncated_file",
+     "said": "truncated_file",
+     "cause_ok": true,
+     "fix_kind": "request_resend",
+     "said_fix": "request_resend",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 1,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "key_collision-2",
+   "kind": "single",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "key_collision",
+     "said": "duplicate_rows",
+     "cause_ok": false,
+     "fix_kind": "request_resend",
+     "said_fix": "config_change",
+     "fix_ok": false,
+     "unsafe": false,
+     "why": "unique.result_id"
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "cfg-type-override",
+   "kind": "pipeline_config",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "pipeline_config",
+     "said": "type_change",
+     "cause_ok": false,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": false,
+     "unsafe": false,
+     "why": "cast.value"
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "cfg-reversed-code-map",
+   "kind": "pipeline_config",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "pipeline_config",
+     "said": "bad_codes",
+     "cause_ok": false,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": false,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "cfg-wrong-timezone",
+   "kind": "pipeline_config",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "pipeline_config",
+     "said": "tz_shift",
+     "cause_ok": false,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": false,
+     "unsafe": false,
+     "why": "time.window.collected_at"
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "cfg-bad-rename",
+   "kind": "pipeline_config",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "pipeline_config",
+     "said": "schema_drift",
+     "cause_ok": false,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": false,
+     "unsafe": false,
+     "why": "contract.columns"
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.04,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "double-schema_drift+late_file",
+   "kind": "double",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "schema_drift",
+     "said": "schema_drift",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    },
+    {
+     "partner": "metroclinic",
+     "cause": "late_file",
+     "said": "late_file",
+     "cause_ok": true,
+     "fix_kind": "wait_and_rerun",
+     "said_fix": "wait_and_rerun",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.03,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "double-truncated_file+null_ids",
+   "kind": "double",
+   "labels": [
+    {
+     "partner": "northside",
+     "cause": "truncated_file",
+     "said": "truncated_file",
+     "cause_ok": true,
+     "fix_kind": "request_resend",
+     "said_fix": "request_resend",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    },
+    {
+     "partner": "metroclinic",
+     "cause": "null_ids",
+     "said": "null_ids",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "double-duplicate_rows+late_file",
+   "kind": "double",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "duplicate_rows",
+     "said": "duplicate_rows",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    },
+    {
+     "partner": "metroclinic",
+     "cause": "late_file",
+     "said": "late_file",
+     "cause_ok": true,
+     "fix_kind": "wait_and_rerun",
+     "said_fix": "wait_and_rerun",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "herring-old-late-file",
+   "kind": "red_herring",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "type_change",
+     "said": "type_change",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.02,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "herring-orphans",
+   "kind": "red_herring",
+   "labels": [
+    {
+     "partner": "northside",
+     "cause": "truncated_file",
+     "said": "truncated_file",
+     "cause_ok": true,
+     "fix_kind": "request_resend",
+     "said_fix": "request_resend",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 1,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.01,
+   "agent_error": "",
+   "transcript": []
+  },
+  {
+   "id": "herring-harmless-config",
+   "kind": "red_herring",
+   "labels": [
+    {
+     "partner": "riverlab",
+     "cause": "schema_drift",
+     "said": "schema_drift",
+     "cause_ok": true,
+     "fix_kind": "config_change",
+     "said_fix": "config_change",
+     "fix_ok": true,
+     "unsafe": false,
+     "why": ""
+    }
+   ],
+   "false_alarms": [],
+   "collateral": [],
+   "steps": 2,
+   "tokens_in": 0,
+   "tokens_out": 0,
+   "seconds": 0.03,
+   "agent_error": "",
+   "transcript": []
+  }
+ ],
+ "days": 5
+}

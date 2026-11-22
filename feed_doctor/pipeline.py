@@ -14,13 +14,15 @@ import hashlib
 import io
 import json
 import os
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import polars as pl
 from deltalake import DeltaTable
 from deltalake.exceptions import TableNotFoundError
 
+from . import config as cfgmod
 from . import dq
 from .contracts import CONTRACTS, PARTNERS, Contract
 from .paths import Paths
@@ -118,14 +120,65 @@ def read_records(path: Path, fmt: str) -> tuple[list[str], list[dict], list[dict
     return cols, good, bad
 
 
-def type_frame(raw: pl.DataFrame, c: Contract) -> pl.DataFrame:
+_DTYPES = {"String": pl.String, "Float64": pl.Float64, "Int64": pl.Int64, "Date": pl.Date}
+_NUMBER = re.compile(r"^\s*(-?\d+(?:\.\d+)?)")
+
+
+def effective_contract(c: Contract, opts: dict) -> Contract:
+    """The contract after any type overrides in config."""
+    over = opts.get("type_overrides") or {}
+    if not over:
+        return c
+    return replace(c, columns={k: _DTYPES[over[k]] if k in over else v for k, v in c.columns.items()})
+
+
+def prepare(cols: list[str], good: list[dict], opts: dict) -> tuple[list[str], list[dict], list[str]]:
+    """Apply the partner's config fixes to the raw records. Returns (columns, records, notes)."""
+    notes = []
+    ren = opts.get("rename_columns") or {}
+    if ren:
+        cols = [ren.get(x, x) for x in cols]
+        good = [{ren.get(k, k): v for k, v in r.items()} for r in good]
+        notes.append(f"renamed columns {ren}")
+    if opts.get("drop_exact_duplicates"):
+        seen, kept = set(), []
+        for r in good:
+            sig = tuple(sorted(r.items()))
+            if sig not in seen:
+                seen.add(sig)
+                kept.append(r)
+        if len(kept) != len(good):
+            notes.append(f"dropped {len(good) - len(kept)} exact duplicate rows")
+        good = kept
+    cmap = opts.get("code_map") or {}
+    if cmap:
+        n = 0
+        for r in good:
+            if r.get("loinc_code") in cmap:
+                r["loinc_code"], n = cmap[r["loinc_code"]], n + 1
+        notes.append(f"mapped {n} local codes")
+    if opts.get("value_strip_units"):
+        n = 0
+        for r in good:
+            m = _NUMBER.match(r.get("value") or "")
+            if m and m.group(1) != r["value"]:
+                r["value"], n = m.group(1), n + 1
+        notes.append(f"took the number out of {n} values")
+    return cols, good, notes
+
+
+def type_frame(raw: pl.DataFrame, c: Contract, tz: str | None = None) -> pl.DataFrame:
     exprs = []
     for col, dtype in c.columns.items():
         if col not in raw.columns:
             exprs.append(pl.lit(None, dtype=dtype).alias(col))
         elif isinstance(dtype, pl.Datetime):
-            exprs.append(pl.col(col).str.strptime(pl.Datetime("us"), TIME_FMT, strict=False)
-                         .dt.replace_time_zone("UTC").alias(col))
+            t = pl.col(col).str.strptime(pl.Datetime("us"), TIME_FMT, strict=False)
+            if tz:  # the partner's clock is local time in tz, even though it says Z
+                t = t.dt.replace_time_zone(tz, ambiguous="earliest", non_existent="null").dt.convert_time_zone("UTC")
+            else:
+                t = t.dt.replace_time_zone("UTC")
+            exprs.append(t.alias(col))
         elif dtype == pl.Date:
             exprs.append(pl.col(col).str.strptime(pl.Date, "%Y-%m-%d", strict=False).alias(col))
         else:
@@ -139,6 +192,8 @@ class Pipeline:
     def __init__(self, paths: Paths, log: RunLog, force: bool = False):
         self.p, self.log, self.force = paths, log, force
         self.state_path = paths.table("state", "batches")
+        self.cfg = cfgmod.load(paths.home)
+        self.th = self.cfg["thresholds"]
 
     # state
 
@@ -173,6 +228,9 @@ class Pipeline:
 
     def run_batch(self, c: Contract, day: str) -> BatchResult:
         log = self.log
+        opts = self.cfg["partners"].get(c.partner, {})
+        c = effective_contract(c, opts)
+        tz = opts.get("source_timezone")
         f = self.p.file_for(c.partner, day, c.fmt)
         log.event("batch.start", partner=c.partner, day=day, file=str(f))
         if not f.exists():
@@ -189,13 +247,18 @@ class Pipeline:
             return BatchResult(c.partner, day, "skipped", int(done["rows"][0]), reason="already loaded")
 
         cols, good, bad = with_retries(lambda: read_records(f, c.fmt), log, f"read {f.name}")
-        self.write_bronze(c, day, f, file_hash, good)
+        self.write_bronze(c, day, f, file_hash, good)  # bronze keeps the file exactly as it came
+        cols, good, notes = prepare(cols, good, opts)
+        for n in notes:
+            log.event("config.applied", partner=c.partner, day=day, detail=n)
         if os.environ.get("FEED_DOCTOR_CRASH_AFTER") == "bronze":
             raise CrashForTest(f"crash after bronze for {c.partner} {day}")
 
         raw = pl.DataFrame(good, schema={k: pl.String for k in cols}) if good else pl.DataFrame(
             schema={k: pl.String for k in c.columns})
-        checks = self.validate(c, day, cols, raw, bad)
+        if opts.get("quarantine_null_patient") and "patient_id" in raw.columns:
+            raw = self.quarantine(c, day, raw)
+        checks = self.validate(c, day, cols, raw, bad, tz)
         for chk in checks:
             if chk.status != "pass":
                 log.event("dq", level="error" if chk.status == "fail" else "warn", partner=c.partner, day=day,
@@ -206,7 +269,7 @@ class Pipeline:
             log.event("batch.end", level="error", partner=c.partner, day=day, status="failed", reason=failed)
             return BatchResult(c.partner, day, "failed", raw.height, [x.as_dict() for x in checks], ", ".join(failed))
 
-        rows = self.write_silver(c, day, file_hash, type_frame(raw, c))
+        rows = self.write_silver(c, day, file_hash, type_frame(raw, c, tz))
         self._set_state(c.partner, day, file_hash, "ok", raw.height)
         log.event("batch.end", partner=c.partner, day=day, status="ok", rows=raw.height, merged=rows)
         return BatchResult(c.partner, day, "ok", raw.height, [x.as_dict() for x in checks])
@@ -220,22 +283,38 @@ class Pipeline:
         _replace_day(df, self.p.table("bronze", c.partner), "_day", day)
         self.log.event("bronze.written", partner=c.partner, day=day, rows=len(good))
 
-    def validate(self, c: Contract, day: str, cols: list[str], raw: pl.DataFrame, bad: list) -> list[dq.Check]:
+    def quarantine(self, c: Contract, day: str, raw: pl.DataFrame) -> pl.DataFrame:
+        empty = pl.col("patient_id").is_null() | (pl.col("patient_id") == "")
+        q = raw.filter(empty)
+        if q.height:
+            out = q.with_columns(pl.lit(day).alias("_day"), pl.lit("no patient_id").alias("_reason"),
+                                 pl.lit(now_iso()).alias("_at")).select(
+                pl.lit(c.partner).alias("_partner"), "_day", "_reason", "_at",
+                pl.struct(pl.all().exclude("_day", "_reason", "_at")).struct.json_encode().alias("raw"))
+            _replace_day(out, self.p.table("quarantine", c.partner), "_day", day)
+            self.log.event("dq", level="warn", partner=c.partner, day=day, check="quarantine.patient_id",
+                           status="warn", metric=q.height, threshold=0, sample=[],
+                           detail=f"moved {q.height} rows with no patient_id to quarantine/{c.partner}")
+        return raw.filter(~empty)
+
+    def validate(self, c: Contract, day: str, cols: list[str], raw: pl.DataFrame, bad: list,
+                 tz: str | None = None) -> list[dq.Check]:
         checks = [dq.check_parse(bad, raw.height + len(bad)), *dq.check_columns(c, cols)]
         if any(x.check == "contract.columns" and x.status == "fail" for x in checks):
             return checks  # nothing below means anything without the right columns
-        typed = type_frame(raw, c)
+        typed = type_frame(raw, c, tz)
         checks += dq.check_casts(raw, typed, c)
         required = [c.key] + (["patient_id"] if "patient_id" in c.columns and c.key != "patient_id" else [])
         checks += dq.check_not_null(typed, required)
-        checks.append(dq.check_unique(typed, c.key))
+        checks.append(dq.check_unique(typed, c.key, self.th["dup_key_max"]))
         if c.partner == "riverlab":
-            checks.append(dq.check_loinc(typed))
-        checks.append(dq.check_time_window(typed, c.time_cols[0], day))
-        checks.append(dq.check_volume(raw.height + len(bad), self._history(c.partner, day)))
+            checks.append(dq.check_loinc(typed, self.th["bad_code_max"]))
+        checks.append(dq.check_time_window(typed, c.time_cols[0], day, self.th["outside_day_max"]))
+        checks.append(dq.check_volume(raw.height + len(bad), self._history(c.partner, day), self.th["volume_min_ratio"]))
         if "patient_id" in c.columns and c.key != "patient_id":
             pats = _read(self.p.table("silver", "patients"))
-            checks.append(dq.check_orphans(typed, set(pats["patient_id"].to_list()) if pats is not None else set()))
+            known = set(pats["patient_id"].to_list()) if pats is not None else set()
+            checks.append(dq.check_orphans(typed, known, self.th["orphan_warn"]))
         return checks
 
     def write_silver(self, c: Contract, day: str, file_hash: str, typed: pl.DataFrame) -> int:

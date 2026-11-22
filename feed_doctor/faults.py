@@ -33,6 +33,8 @@ FAULTS = {
                     "Parse the number out of the value text, or ask the partner to send units only in the unit column."),
     "truncated_file": ("northside", "The file was cut off partway through, so most rows are missing.",
                        "Ask the partner to resend the full file, then rerun the day."),
+    "key_collision": ("riverlab", "About 10% of results reuse another result's id but have different values.",
+                      "Ask the partner to resend with unique ids; dropping duplicates would lose real results."),
 }
 
 
@@ -88,7 +90,7 @@ def inject(paths: Paths, fault: str, day: str, seed: int = 0) -> dict:
     elif fault == "tz_shift":
         header, rows = _rows(f)
         for r in rows:
-            r["collected_at"] = _shift(r["collected_at"], 5)  # local wall clock read as UTC, 5h late
+            r["collected_at"] = _shift(r["collected_at"], -5)  # New York wall clock, still marked Z
         _write(f, header, rows)
     elif fault == "null_ids":
         lines = f.read_text().splitlines()
@@ -107,6 +109,12 @@ def inject(paths: Paths, fault: str, day: str, seed: int = 0) -> dict:
     elif fault == "truncated_file":
         data = f.read_bytes()
         f.write_bytes(data[: int(len(data) * 0.4)])  # cut mid-row, like a dropped transfer
+    elif fault == "key_collision":
+        header, rows = _rows(f)
+        ids = [r["result_id"] for r in rows]
+        for r in rng.sample(rows, int(len(rows) * 0.1)):
+            r["result_id"] = rng.choice([i for i in ids if i != r["result_id"]])  # a different row's id
+        _write(f, header, rows)
 
     key = {"id": f"{day}-{partner}-{fault}", "fault": fault, "partner": partner, "day": day,
            "summary": summary, "fix": fix}

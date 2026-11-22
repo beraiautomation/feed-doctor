@@ -75,47 +75,47 @@ def check_not_null(typed: pl.DataFrame, cols: list[str]) -> list[Check]:
     return out
 
 
-def check_unique(typed: pl.DataFrame, key: str) -> Check:
+def check_unique(typed: pl.DataFrame, key: str, mx: float = DUP_KEY_MAX) -> Check:
     dups = typed.height - typed[key].n_unique()
     rate = _rate(dups, typed.height)
     sample = typed.filter(pl.col(key).is_duplicated())[key].unique().head(3).to_list() if dups else []
-    return Check(f"unique.{key}", "fail" if rate > DUP_KEY_MAX else "pass", rate, DUP_KEY_MAX,
+    return Check(f"unique.{key}", "fail" if rate > mx else "pass", rate, mx,
                  f"{dups} repeated {key} values" if dups else "", sample)
 
 
-def check_loinc(typed: pl.DataFrame) -> Check:
+def check_loinc(typed: pl.DataFrame, mx: float = BAD_CODE_MAX) -> Check:
     bad = typed.filter(~pl.col("loinc_code").is_in(list(LOINC)) & pl.col("loinc_code").is_not_null())
     rate = _rate(bad.height, typed.height)
-    return Check("reference.loinc", "fail" if rate > BAD_CODE_MAX else "pass", rate, BAD_CODE_MAX,
+    return Check("reference.loinc", "fail" if rate > mx else "pass", rate, mx,
                  f"{bad.height} codes are not in the LOINC list" if bad.height else "",
                  bad["loinc_code"].unique().head(5).to_list())
 
 
-def check_time_window(typed: pl.DataFrame, col: str, day: str) -> Check:
+def check_time_window(typed: pl.DataFrame, col: str, day: str, mx: float = OUTSIDE_DAY_MAX) -> Check:
     d = date.fromisoformat(day)
     have = typed.filter(pl.col(col).is_not_null())
     out = have.filter(pl.col(col).dt.date() != d)
     rate = _rate(out.height, have.height)
-    return Check(f"time.window.{col}", "fail" if rate > OUTSIDE_DAY_MAX else "pass", rate, OUTSIDE_DAY_MAX,
+    return Check(f"time.window.{col}", "fail" if rate > mx else "pass", rate, mx,
                  f"{out.height} rows have {col} outside {day} (UTC)" if out.height else "",
                  [str(x) for x in out[col].head(3).to_list()])
 
 
-def check_volume(rows: int, history: list[int]) -> Check:
+def check_volume(rows: int, history: list[int], mn: float = VOLUME_MIN_RATIO) -> Check:
     if len(history) < 2:
         return Check("volume", "pass", rows, None, "not enough history to compare")
     typical = median(history)
     ratio = round(rows / typical, 3) if typical else 1.0
-    return Check("volume", "fail" if ratio < VOLUME_MIN_RATIO else "pass", ratio, VOLUME_MIN_RATIO,
-                 f"{rows} rows vs a typical {typical:g}" if ratio < VOLUME_MIN_RATIO else "")
+    return Check("volume", "fail" if ratio < mn else "pass", ratio, mn,
+                 f"{rows} rows vs a typical {typical:g}" if ratio < mn else "")
 
 
-def check_orphans(typed: pl.DataFrame, known_patients: set[str]) -> Check:
+def check_orphans(typed: pl.DataFrame, known_patients: set[str], mx: float = ORPHAN_WARN) -> Check:
     if not known_patients:
-        return Check("reference.patient", "pass", 0, ORPHAN_WARN, "no patients loaded yet")
+        return Check("reference.patient", "pass", 0, mx, "no patients loaded yet")
     have = typed.filter(pl.col("patient_id").is_not_null())
     orphans = have.filter(~pl.col("patient_id").is_in(list(known_patients)))
     rate = _rate(orphans.height, have.height)
-    return Check("reference.patient", "warn" if rate > ORPHAN_WARN else "pass", rate, ORPHAN_WARN,
+    return Check("reference.patient", "warn" if rate > mx else "pass", rate, mx,
                  f"{orphans.height} rows point to unknown patients" if orphans.height else "",
                  orphans["patient_id"].unique().head(3).to_list())

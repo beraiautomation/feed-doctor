@@ -16,7 +16,7 @@ LAST = "2026-11-05"
 EXPECTED_CHECK = {
     "schema_drift": "contract.columns", "duplicate_rows": "unique.result_id", "late_file": "file.present",
     "bad_codes": "reference.loinc", "tz_shift": "time.window.collected_at", "null_ids": "not_null.patient_id",
-    "type_change": "cast.value", "truncated_file": "file.parse",
+    "type_change": "cast.value", "truncated_file": "file.parse", "key_collision": "unique.result_id",
 }
 
 

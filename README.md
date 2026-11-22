@@ -1,6 +1,6 @@
 # feed-doctor
 
-A small healthcare data lakehouse that breaks on purpose, and (from step 2) an AI agent that finds out why.
+A small healthcare data lakehouse that breaks on purpose, and an AI agent that finds out why.
 
 Three fake partners send daily EMR files. A pipeline loads them through bronze, silver and gold
 Delta tables. You can break any partner file in 8 realistic ways, and the pipeline has to catch it
@@ -13,7 +13,7 @@ All data is synthetic. No real patient data is used anywhere.
 | Step | What | State |
 |---|---|---|
 | 1 | Pipeline, data-quality checks, fault injector | **done** |
-| 2 | Triage agent + eval on labeled incidents | next |
+| 2 | Triage agent + eval on labeled incidents | **done** |
 | 3 | CI/CD, Kubernetes (kind), Terraform | planned |
 | 4 | Small React dashboard | planned |
 
@@ -53,6 +53,7 @@ the time column.
 ```
 landing/<partner>/<day>/file
    -> bronze/<partner>   raw records as JSON text, plus file name, hash and row number
+   -> config fixes       per-partner settings from config.json (renames, code maps, time zone, ...)
    -> checks             if any check fails, the batch stops here
    -> silver/<dataset>   typed rows, MERGE on the key (a newer update wins, an older one doesn't)
    -> gold/              lab_daily and encounter_daily summaries
@@ -68,6 +69,8 @@ It is built to be run again without harm:
 - **Retries.** Short-lived file errors are retried with backoff. Other errors fail at once.
 - **One bad feed doesn't stop the others.** Each partner batch passes or fails on its own.
 - **Backfill.** `run --date D --force` reloads a day even if the file didn't change.
+- **Bronze keeps the file as it came.** Config fixes apply after bronze, so the raw data is always there
+  to reprocess.
 
 ## Data-quality checks
 
@@ -93,9 +96,9 @@ Every result goes to `runs/<run_id>/events.jsonl`, one JSON object per line:
  "sample": ["2026-11-09 00:52:51+00:00", "2026-11-09 02:51:32+00:00", "2026-11-09 00:07:44+00:00"]}
 ```
 
-These logs are what the agent will read in step 2.
+These logs are what the agent reads.
 
-## The 8 faults
+## The 9 faults
 
 `python -m feed_doctor inject <fault> --date <day>` breaks one file and writes an answer key to
 `faults/<id>.json`. The agent never sees the answer keys. The eval uses them.
@@ -110,13 +113,104 @@ These logs are what the agent will read in step 2.
 | `null_ids` | metroclinic | about 15% of encounters have no patient |
 | `type_change` | riverlab | `value` now has units in it, like `98.2 mg/dL` |
 | `truncated_file` | northside | the file is cut off partway through |
+| `key_collision` | riverlab | about 10% of rows reuse another row's id with different values |
 
-Each one is caught by the right check, and only its own batch fails. The tests prove this for all 8.
+Each one is caught by the right check, and only its own batch fails. The tests prove this for all 9.
+
+`key_collision` fails the same check as `duplicate_rows`, but the fix is different: dropping
+duplicates would throw away real results. That's on purpose. The agent can't just map a check
+name to a cause.
+
+## The triage agent
+
+```bash
+python -m feed_doctor diagnose --model <model-id>      # read-only; writes runs/diagnosis-*.json
+python -m feed_doctor apply-fix runs/diagnosis-....json  # shows the config change
+python -m feed_doctor apply-fix runs/diagnosis-....json --yes
+python -m feed_doctor run
+python -m feed_doctor confirm runs/diagnosis-....json    # it was right: keep it for next time
+```
+
+The agent is a tool-calling loop over any OpenAI-compatible API, so it runs on free models:
+
+| Where | Setup |
+|---|---|
+| Ollama on your computer | `export FEED_DOCTOR_LLM_BASE_URL=http://localhost:11434/v1`, then `--model qwen3.5` |
+| OpenRouter free models | `export FEED_DOCTOR_LLM_API_KEY=...`, then `--model <name>:free` (pick one that supports tools) |
+
+It finds the cause of each failed batch and proposes one of three fixes:
+
+- `config_change`: a patch to `config.json` (rename a column, map local codes, set a partner's
+  time zone, take units out of values, quarantine rows with no patient, and so on),
+- `wait_and_rerun`: the file hasn't arrived,
+- `request_resend`: the data can't be repaired safely on our side.
+
+### Guardrails
+
+These are enforced in code, not just asked for in the prompt:
+
+- **Read-only.** The agent's tools can't write. Its answer is a proposal. A person applies it with
+  `apply-fix --yes`.
+- **Only known settings.** A config patch can only use the settings listed in `config.py`. Anything
+  else is rejected before it's applied.
+- **Patient fields are masked** (MRN, birth date, zip, patient id) before any text reaches the model.
+  There's a test that checks no MRN or patient id leaks from any tool.
+- **Limited code access.** It can read pipeline code, but not the fault injector, the incidents or the eval.
+- **Cost limits.** A step budget and a token budget. When either runs out, the agent must answer with
+  what it has.
+- **Bad tool calls don't crash the run.** The error goes back to the model.
+
+### Learning from past incidents
+
+`confirm` saves a reviewed diagnosis to `resolutions.jsonl`. The agent can search it with
+`search_past_incidents`. The eval runs with memory off, so scores aren't inflated by answers it
+saw before.
+
+## How the agent is scored
+
+`python -m feed_doctor eval --model <model-id>` builds 28 labeled incidents (31 failed batches):
+
+| Kind | Count | What makes it hard |
+|---|---|---|
+| single | 18 | one partner fault (9 faults x 2) |
+| pipeline_config | 4 | the partner file is fine; our own config broke it, and the symptom looks like a partner fault |
+| double | 3 | two partners break on the same day |
+| red_herring | 3 | an old, already fixed failure in the logs, warnings caused by another feed, or an unrelated config change |
+
+For each incident, the eval lets the agent diagnose it, then applies its fix to a copy, reruns the
+day, and compares the loaded rows with a clean twin of the same feeds. A fix only passes when the
+cause is right, the kind of fix is right, the batch loads, and the data matches.
+
+It also counts:
+
+- **Unsafe fixes:** the batch loads but the data is wrong, for example loosening a threshold to make
+  a check pass. This is the worst outcome, because nothing fails afterwards.
+- **False alarms:** diagnoses for batches that didn't fail.
+- **Collateral damage:** a fix that breaks or changes another partner's data.
+- **Steps, tokens, time and cost** per incident (`--price-in` and `--price-out` in USD per million tokens).
+
+The eval checks itself: an answer-key agent (`--agent oracle`) scores 100%, and tests prove a
+loosened threshold is caught as unsafe and a duplicate-drop doesn't pass on a key collision.
+
+### Results
+
+| Agent | Cause accuracy | Fix pass rate | Unsafe fixes | Config mistakes caught |
+|---|---|---|---|---|
+| Rules baseline (a runbook: check name -> cause) | 81% | 81% | 0 | 0 of 4 |
+| LLM agent | run `eval --model ...` to fill this in | | | |
+
+The baseline gets every single, double and red-herring fault except key collisions, because one
+check usually means one cause. It fails every case where our own config caused the failure, since
+it never looks at config. That's the gap the LLM agent has to close.
+Full baseline report: [`reports/rules-baseline/report.md`](reports/rules-baseline/report.md).
+
+Free OpenRouter models allow about 50 requests a day without credits. A full eval takes a few
+hundred, so use Ollama for full runs, or `--only <incident-id>` on OpenRouter.
 
 ## Tests
 
 ```bash
-pytest -q      # 16 tests
+pytest -q      # 61 tests, about 80 seconds
 ruff check .
 ```
 
