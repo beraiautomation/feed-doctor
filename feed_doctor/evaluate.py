@@ -20,6 +20,7 @@ import shutil
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import polars as pl
@@ -89,7 +90,7 @@ def _combined_patch(diagnoses: list[dict]) -> dict:
     patch: dict = {}
     for d in diagnoses:
         fix = d.get("fix") or {}
-        if fix.get("config_patch"):
+        if fix.get("action") == "config_change" and fix.get("config_patch"):  # same rule as apply-fix
             patch = cfgmod.merge(patch, fix["config_patch"])
     return patch
 
@@ -129,7 +130,6 @@ def try_fix(broken: Paths, twin: Paths, work: Path, diagnoses: list[dict]) -> di
 
 
 def _day_index(day: str) -> int:
-    from datetime import date
     return (date.fromisoformat(day) - START).days
 
 
@@ -188,10 +188,10 @@ def run_eval(agent: Agent, work: Path, only: list[str] | None = None, price_in: 
     work.mkdir(parents=True, exist_ok=True)
     twin = build_clean_twin(work / "_twin")
     results = []
-    for inc in suite():
+    for n, inc in enumerate(suite(), start=1):
         if only and inc.id not in only:
             continue
-        broken = build(inc, work / inc.id)
+        broken = build(inc, work / f"incident-{n:02d}")  # neutral name: the folder must not hint at the cause
         t0 = time.time()
         try:
             rep = agent(broken)

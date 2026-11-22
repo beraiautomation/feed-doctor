@@ -58,7 +58,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "agent_error": "",
    "transcript": []
   },
@@ -83,7 +83,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.02,
+   "seconds": 0.01,
    "agent_error": "",
    "transcript": []
   },
@@ -108,7 +108,7 @@
    "steps": 1,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -158,7 +158,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.02,
+   "seconds": 0.01,
    "agent_error": "",
    "transcript": []
   },
@@ -183,7 +183,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -208,7 +208,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -258,7 +258,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -283,7 +283,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "agent_error": "",
    "transcript": []
   },
@@ -308,7 +308,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.02,
+   "seconds": 0.01,
    "agent_error": "",
    "transcript": []
   },
@@ -333,7 +333,7 @@
    "steps": 1,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.02,
+   "seconds": 0.01,
    "agent_error": "",
    "transcript": []
   },
@@ -383,7 +383,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -433,7 +433,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -483,7 +483,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -533,7 +533,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -619,7 +619,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "agent_error": "",
    "transcript": []
   },
@@ -655,7 +655,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -741,7 +741,7 @@
    "steps": 1,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.01,
+   "seconds": 0.02,
    "agent_error": "",
    "transcript": []
   },
@@ -766,7 +766,7 @@
    "steps": 2,
    "tokens_in": 0,
    "tokens_out": 0,
-   "seconds": 0.03,
+   "seconds": 0.04,
    "agent_error": "",
    "transcript": []
   }

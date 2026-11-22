@@ -9,7 +9,6 @@ Causes: the 8 partner faults, plus `pipeline_config` (our own settings broke a g
 
 from __future__ import annotations
 
-import json
 import shutil
 from dataclasses import dataclass, field
 from datetime import date
@@ -107,8 +106,12 @@ def _run(paths: Paths, days: list[str]) -> None:
         log.close()
 
 
+BUILT: dict[str, str] = {}  # folder -> incident id, only for the answer-key agent and tests
+
+
 def build(inc: Incident, home: Path) -> Paths:
     """Create the incident's folder and leave it in the broken state."""
+    BUILT[str(home.resolve())] = inc.id
     if home.exists():
         shutil.rmtree(home)
     p = Paths(home)
@@ -139,9 +142,3 @@ def build_clean_twin(home: Path) -> Paths:
     _run(p, [*CLEAN_DAYS, LAST])
     return p
 
-
-def write_manifest(path: Path) -> None:
-    rows = [{"id": i.id, "kind": i.kind, "note": i.note,
-             "labels": [{"partner": x.partner, "day": x.day, "cause": x.cause, "fix_kind": x.fix_kind}
-                        for x in i.labels]} for i in suite()]
-    path.write_text(json.dumps(rows, indent=1))

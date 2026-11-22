@@ -208,3 +208,64 @@ def test_apply_fix_needs_yes_and_confirm_feeds_memory(built, monkeypatch, tmp_pa
     assert main(["apply-fix", str(f), "--yes"]) == 0
     assert cfgmod.load(p.home)["partners"]["riverlab"]["source_timezone"] == "America/New_York"
     assert main(["run", "--date", LAST]) == 0
+
+
+# ---------- review fixes ----------
+
+@pytest.mark.parametrize("patch", [{"partners": {"riverlab": "x"}}, {"partners": ["x"]}, "nope", {"thresholds": 5}])
+def test_config_rejects_bad_shapes_cleanly(patch):
+    with pytest.raises(cfgmod.ConfigError):
+        cfgmod._check_patch_shape(patch)
+
+
+def test_config_removals_fall_back_to_defaults(tmp_path):
+    _, new = cfgmod.apply_patch(tmp_path, {"partners": None, "thresholds": {"volume_min_ratio": None}})
+    assert set(new["partners"]) == {"northside", "riverlab", "metroclinic"}
+    assert new["thresholds"]["volume_min_ratio"] == cfgmod.DEFAULT_THRESHOLDS["volume_min_ratio"]
+
+
+def test_config_rejects_booleans_as_thresholds(tmp_path):
+    with pytest.raises(cfgmod.ConfigError):
+        cfgmod.apply_patch(tmp_path, {"thresholds": {"dup_key_max": True}})
+
+
+def test_loosened_thresholds_are_flagged(tmp_path):
+    old, new = cfgmod.apply_patch(tmp_path, {"thresholds": {"outside_day_max": 0.5, "volume_min_ratio": 0.1}})
+    assert len(cfgmod.loosened(old, new)) == 2
+
+
+@pytest.mark.parametrize("change,msg", [
+    (lambda d: d["fix"].update(action="request_resend"), "only goes with"),
+    (lambda d: d["fix"].pop("config_patch"), "needs a config_patch"),
+    (lambda d: d.update(partner="acme"), "partner"),
+    (lambda d: d.update(day="yesterday"), "day must"),
+])
+def test_parse_answer_checks_each_field(change, msg):
+    obj = json.loads(ANSWER)
+    change(obj["diagnoses"][0])
+    with pytest.raises(ValueError, match=msg):
+        parse_answer(json.dumps(obj))
+
+
+def test_parse_answer_rejects_non_objects():
+    with pytest.raises(TypeError):
+        parse_answer('{"diagnoses": ["tz_shift"]}')
+
+
+def test_every_cause_is_explained_to_the_model():
+    from feed_doctor.agent.llm import CAUSE_HELP
+    from feed_doctor.incidents import CAUSES
+    assert set(CAUSE_HELP) == set(CAUSES)
+
+
+def test_incident_folders_do_not_name_the_cause(work):
+    out = run_eval(oracle_agent, work / "names", only=["tz_shift-1"], progress=lambda s: None)
+    assert out["summary"]["fix_pass_rate"] == 1.0
+    names = [p.name for p in (work / "names").iterdir() if not p.name.startswith("_")]
+    assert names and all(re.fullmatch(r"incident-\d\d", n) for n in names)
+
+
+def test_read_config_reports_last_good_load_per_partner(built):
+    out = json.loads(Tools(built("cfg-wrong-timezone")).read_config())
+    times = out["last_successful_load_by_partner"]
+    assert times["riverlab"] < out["config_file_last_changed"] < times["northside"]

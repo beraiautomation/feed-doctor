@@ -1,7 +1,8 @@
 """Pipeline settings that people (or an approved fix) can change without touching code.
 
-The file lives at <home>/config.json. Only the keys listed in ALLOWED can be set, so a
-proposed fix can't sneak in anything else. Setting a key to null in a patch removes it.
+The file lives at <home>/config.json. Only the settings in PARTNER_KEYS and DEFAULT_THRESHOLDS
+can be set, so a proposed fix can't sneak in anything else. Setting a key to null in a patch
+removes it, and a removed threshold goes back to its default.
 """
 
 from __future__ import annotations
@@ -44,11 +45,22 @@ def path_for(home: Path) -> Path:
     return home / "config.json"
 
 
+def normalize(cfg: dict) -> dict:
+    """Fill in anything a patch removed, so every partner and threshold is always present."""
+    out = merge(defaults(), cfg)
+    for p in PARTNERS:
+        out["partners"].setdefault(p, {})
+    return out
+
+
 def load(home: Path) -> dict:
     cfg = defaults()
     f = path_for(home)
     if f.exists():
-        cfg = merge(cfg, json.loads(f.read_text()))
+        raw = json.loads(f.read_text())
+        _check_patch_shape(raw)
+        cfg = merge(cfg, raw)
+    cfg = normalize(cfg)
     validate(cfg)
     return cfg
 
@@ -72,14 +84,27 @@ def merge(base: dict, patch: dict) -> dict:
     return out
 
 
+def _check_patch_shape(patch: object) -> None:
+    """Patches come from an LLM, so check the shape before merging anything."""
+    if not isinstance(patch, dict):
+        raise ConfigError("a config patch must be an object")
+    for top in ("partners", "thresholds"):
+        if patch.get(top) is not None and not isinstance(patch[top], dict):
+            raise ConfigError(f"{top} must be an object")
+    for p, opts in (patch.get("partners") or {}).items():
+        if opts is not None and not isinstance(opts, dict):
+            raise ConfigError(f"partners.{p} must be an object")
+
+
 def validate(cfg: dict) -> None:
+    _check_patch_shape(cfg)
     bad = set(cfg) - {"partners", "thresholds"}
     if bad:
         raise ConfigError(f"unknown top-level keys: {sorted(bad)}")
     for k, v in cfg.get("thresholds", {}).items():
         if k not in DEFAULT_THRESHOLDS:
             raise ConfigError(f"unknown threshold {k!r}")
-        if not isinstance(v, (int, float)) or not 0 <= v <= 1:
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
             raise ConfigError(f"threshold {k} must be a number from 0 to 1")
     for partner, opts in cfg.get("partners", {}).items():
         if partner not in PARTNERS:
@@ -104,10 +129,21 @@ def validate(cfg: dict) -> None:
 
 def apply_patch(home: Path, patch: dict) -> tuple[dict, dict]:
     """Return (old, new) config after applying patch. Does not save."""
+    _check_patch_shape(patch)
     old = load(home)
-    new = merge(old, patch)
+    new = normalize(merge(old, patch))
     validate(new)
     return old, new
+
+
+def loosened(old: dict, new: dict) -> list[str]:
+    """Thresholds a change makes easier to pass. A person should look twice at these."""
+    out = []
+    for k, v in new["thresholds"].items():
+        before = old["thresholds"][k]
+        if (k == "volume_min_ratio" and v < before) or (k != "volume_min_ratio" and v > before):
+            out.append(f"{k}: {before} -> {v}")
+    return out
 
 
 def describe() -> dict[str, Any]:

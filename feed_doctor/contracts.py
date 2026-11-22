@@ -16,6 +16,9 @@ class Contract:
     columns: dict[str, pl.DataType]
     updated_col: str
     time_cols: tuple[str, ...] = ()
+    # True when each day's file is the full truth for that day (labs, encounters). Rows the partner
+    # drops in a resend are then removed. Patients are a running list, so they are never removed.
+    day_scoped: bool = True
 
 
 # A small reference list of LOINC lab codes the labs partner is allowed to send.
@@ -33,7 +36,7 @@ CONTRACTS = {
         partner="northside", fmt="csv", dataset="patients", key="patient_id",
         columns={"patient_id": pl.String, "mrn": pl.String, "birth_date": pl.Date,
                  "sex": pl.String, "zip": pl.String, "updated_at": pl.Datetime("us", "UTC")},
-        updated_col="updated_at", time_cols=("updated_at",),
+        updated_col="updated_at", time_cols=("updated_at",), day_scoped=False,
     ),
     "riverlab": Contract(
         partner="riverlab", fmt="csv", dataset="labs", key="result_id",

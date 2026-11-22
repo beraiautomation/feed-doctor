@@ -62,8 +62,9 @@ def rules_agent(paths: Paths) -> AgentReport:
 
 
 def oracle_agent(paths: Paths) -> AgentReport:
-    from ..incidents import suite
-    inc = next(i for i in suite() if i.id == paths.home.name)
+    from ..incidents import BUILT, suite
+    iid = BUILT[str(paths.home.resolve())]
+    inc = next(i for i in suite() if i.id == iid)
     patches = {"schema_drift": {"rename_columns": {"loinc": "loinc_code"}},
                "duplicate_rows": {"drop_exact_duplicates": True}, "bad_codes": {"code_map": LOCAL_CODES},
                "tz_shift": {"source_timezone": "America/New_York"}, "null_ids": {"quarantine_null_patient": True},

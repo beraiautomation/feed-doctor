@@ -198,12 +198,13 @@ class Tools:
         """Current pipeline settings, what each setting does, and when the file last changed."""
         f = cfgmod.path_for(self.p.home)
         state = _read(self.p.table("state", "batches"))
-        last_ok = None
-        if state is not None and state.filter(pl.col("status") == "ok").height:
-            last_ok = state.filter(pl.col("status") == "ok")["updated_at"].max()
-        changed = datetime.fromtimestamp(f.stat().st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%SZ") if f.exists() else None
+        last_ok: dict = {}
+        if state is not None:
+            ok = state.filter(pl.col("status") == "ok").group_by("partner").agg(pl.col("updated_at").max())
+            last_ok = {r["partner"]: r["updated_at"] for r in ok.to_dicts()}
+        changed = datetime.fromtimestamp(f.stat().st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ") if f.exists() else None
         return _cut({"config": cfgmod.load(self.p.home), "config_file_last_changed": changed,
-                     "last_successful_batch_at": last_ok, "settings_help": cfgmod.describe()})
+                     "last_successful_load_by_partner": last_ok, "settings_help": cfgmod.describe()})
 
     def read_code(self, file: str, start: int = 1, end: int = 80) -> str:
         """Read part of a pipeline source file. Allowed: pipeline.py, dq.py, contracts.py, config.py."""

@@ -52,7 +52,7 @@ the time column.
 
 ```
 landing/<partner>/<day>/file
-   -> bronze/<partner>   raw records as JSON text, plus file name, hash and row number
+   -> bronze/<partner>   every record as it came (unreadable rows too), plus file name, hash and row number
    -> config fixes       per-partner settings from config.json (renames, code maps, time zone, ...)
    -> checks             if any check fails, the batch stops here
    -> silver/<dataset>   typed rows, MERGE on the key (a newer update wins, an older one doesn't)
@@ -64,6 +64,8 @@ It is built to be run again without harm:
 - **Skip if done.** A state table remembers each (partner, day). If the file hash didn't change,
   the batch is skipped.
 - **Replace, don't append.** Bronze and gold rewrite only the day they load. Silver uses MERGE.
+- **A resend is the new truth for its day.** For labs and encounters, rows a partner leaves out of a
+  resent file are removed from silver. Patients are a running list, so they are never removed.
 - **Restart after a crash.** Set `FEED_DOCTOR_CRASH_AFTER=bronze` to crash on purpose. The next
   run finishes the job with no duplicate rows. There's a test for this.
 - **Retries.** Short-lived file errors are retried with backoff. Other errors fail at once.
@@ -79,6 +81,7 @@ It is built to be run again without harm:
 | `file.present` | the day's file is missing |
 | `file.parse` | rows can't be read (wrong number of fields, bad JSON) |
 | `contract.columns` | a contract column is missing |
+| `contract.extra_columns` | (warning) the file has columns the contract doesn't know |
 | `cast.<column>` | values can't be turned into the contract type |
 | `not_null.<column>` | the key or `patient_id` is empty |
 | `unique.<key>` | more than 1% of keys repeat |
@@ -210,7 +213,7 @@ hundred, so use Ollama for full runs, or `--only <incident-id>` on OpenRouter.
 ## Tests
 
 ```bash
-pytest -q      # 61 tests, about 80 seconds
+pytest -q      # 81 tests, about 90 seconds
 ruff check .
 ```
 
@@ -222,6 +225,14 @@ CI runs both on Python 3.11 to 3.13, then a demo run that must catch an injected
   laptop in seconds with no cluster. Moving to Spark or Databricks changes the engine, not the design.
 - **Checks before silver.** Bad data is much cheaper to stop than to clean up after people use it.
 - **Answer keys for every fault.** Step 2 needs a fair way to measure if the agent's diagnosis is right.
+
+## Known limits
+
+- **No lock between runs.** Two `run` commands at the same time on the same folder aren't protected.
+- **Up to 1% repeated keys pass the check.** Those repeats collapse to the latest row in silver.
+- **Masking is pattern-based.** It covers the fields in this project's contracts. Real PHI would need a
+  reviewed allow-list of fields, not just masking.
+- **The LLM agent hasn't been scored yet.** The table above fills in after a real `eval` run.
 
 ## License
 

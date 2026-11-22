@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -22,6 +23,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .. import config as cfgmod
+from ..contracts import PARTNERS
 from ..evaluate import ACTIONS, AgentReport
 from ..incidents import CAUSES
 from ..paths import Paths
@@ -104,6 +106,8 @@ class OpenAICompatible:
                     data = json.loads(r.read())
                 if "error" in data:
                     raise RuntimeError(f"model error: {data['error']}")
+                if not data.get("choices") or "message" not in data["choices"][0]:
+                    raise RuntimeError(f"unexpected reply from the model server: {str(data)[:200]}")
                 return data
             except urllib.error.HTTPError as e:
                 if e.code in (429, 500, 502, 503) and attempt < self.max_retries:
@@ -112,6 +116,10 @@ class OpenAICompatible:
                 raise RuntimeError(f"HTTP {e.code}: {e.read()[:300]!r}") from e
             except urllib.error.URLError as e:
                 raise RuntimeError(f"can't reach {self.base_url}: {e.reason}") from e
+            except (TimeoutError, json.JSONDecodeError) as e:
+                if attempt < self.max_retries:
+                    continue
+                raise RuntimeError(f"bad or slow reply from {self.base_url}: {e}") from e
         raise RuntimeError("unreachable")
 
 
@@ -125,18 +133,34 @@ def parse_answer(text: str) -> list[dict]:
     if start < 0 or end < 0:
         raise ValueError("no JSON object in the answer")
     obj = json.loads(s[start:end + 1])
-    diags = obj.get("diagnoses")
+    diags = obj.get("diagnoses") if isinstance(obj, dict) else None
     if not isinstance(diags, list):
         raise TypeError("answer needs a 'diagnoses' list")
     for d in diags:
+        if not isinstance(d, dict):
+            raise TypeError("each diagnosis must be an object")
+        if d.get("partner") not in PARTNERS:
+            raise ValueError(f"partner {d.get('partner')!r} is not one of {list(PARTNERS)}")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(d.get("day"))):
+            raise ValueError("day must look like 2026-11-06")
         if d.get("cause") not in CAUSES:
             raise ValueError(f"cause {d.get('cause')!r} is not one of {CAUSES}")
-        fix = d.get("fix") or {}
-        if fix.get("action") not in ACTIONS:
+        fix = d.get("fix")
+        if not isinstance(fix, dict) or fix.get("action") not in ACTIONS:
             raise ValueError(f"fix.action must be one of {list(ACTIONS)}")
-        if fix.get("config_patch") is not None:
-            cfgmod.validate(cfgmod.merge(cfgmod.defaults(), fix["config_patch"]))
+        patch = fix.get("config_patch")
+        if patch and fix["action"] != "config_change":
+            raise ValueError("config_patch only goes with action config_change")
+        if fix["action"] == "config_change":
+            if not patch:
+                raise ValueError("config_change needs a config_patch")
+            cfgmod.validate(cfgmod.normalize(cfgmod.merge(cfgmod.defaults(), _shape_ok(patch))))
     return diags
+
+
+def _shape_ok(patch: object) -> dict:
+    cfgmod._check_patch_shape(patch)
+    return patch  # type: ignore[return-value]
 
 
 def llm_agent(client: ChatClient, max_steps: int = 16, max_tokens: int = 120_000,

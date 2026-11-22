@@ -18,6 +18,14 @@ from .pipeline import Pipeline, _read
 from .runlog import RunLog, now_iso
 
 
+def _day(s: str) -> str:
+    """argparse type: a real calendar date, so nothing odd reaches a table filter."""
+    try:
+        return date.fromisoformat(s).isoformat()
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{s!r} is not a date like 2026-11-08") from None
+
+
 def _days(paths) -> list[str]:
     m = paths.landing / "manifest.json"
     if not m.exists():
@@ -134,6 +142,8 @@ def cmd_apply_fix(a) -> int:
     if old["thresholds"] != new["thresholds"]:
         print("  thresholds before: " + json.dumps(old["thresholds"]) + "\n  thresholds after:  "
               + json.dumps(new["thresholds"]))
+    for x in cfgmod.loosened(old, new):
+        print(f"  WARNING: this makes a check easier to pass ({x}). It can hide bad data.")
     if not a.yes:
         print("\nNothing changed. Add --yes to apply it.")
         return 0
@@ -179,22 +189,22 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="feed_doctor", description="A small EMR lakehouse that breaks on purpose.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     g = sub.add_parser("generate", help="write clean synthetic partner feeds")
-    g.add_argument("--start", default="2026-11-02")
+    g.add_argument("--start", type=_day, default="2026-11-02")
     g.add_argument("--days", type=int, default=7)
     g.set_defaults(fn=cmd_generate)
     r = sub.add_parser("run", help="load feeds through bronze, silver and gold")
-    r.add_argument("--date", help="one day (default: every generated day)")
+    r.add_argument("--date", type=_day, help="one day (default: every generated day)")
     r.add_argument("--partner", action="append", choices=PARTNERS)
     r.add_argument("--force", action="store_true", help="reload even if the file did not change")
     r.set_defaults(fn=cmd_run)
     i = sub.add_parser("inject", help="break one partner file on purpose")
     i.add_argument("fault", choices=list(FAULTS))
-    i.add_argument("--date", required=True)
+    i.add_argument("--date", type=_day, required=True)
     i.add_argument("--seed", type=int, default=0)
     i.set_defaults(fn=cmd_inject)
     d = sub.add_parser("deliver", help="a late file finally arrives")
     d.add_argument("partner", choices=PARTNERS)
-    d.add_argument("--date", required=True)
+    d.add_argument("--date", type=_day, required=True)
     d.set_defaults(fn=cmd_deliver)
     sub.add_parser("status", help="show which batches loaded").set_defaults(fn=cmd_status)
     dg = sub.add_parser("diagnose", help="let an agent explain the failed batches (read-only)")

@@ -66,7 +66,9 @@ def _replace_day(df: pl.DataFrame, path: str, day_col: str, day: str) -> None:
         df.write_delta(path, mode="append")
 
 
-def _merge(df: pl.DataFrame, path: str, keys: list[str], newer_col: str | None = None) -> None:
+def _merge(df: pl.DataFrame, path: str, keys: list[str], newer_col: str | None = None,
+           replace_day: str | None = None) -> None:
+    """MERGE df into the table. With replace_day, target rows of that day that are not in df are deleted."""
     if not _exists(path):
         df.write_delta(path, mode="append")
         return
@@ -77,7 +79,10 @@ def _merge(df: pl.DataFrame, path: str, keys: list[str], newer_col: str | None =
         m = m.when_matched_update_all(predicate=f"s.{newer_col} >= t.{newer_col}")
     else:
         m = m.when_matched_update_all()
-    m.when_not_matched_insert_all().execute()
+    m = m.when_not_matched_insert_all()
+    if replace_day:
+        m = m.when_not_matched_by_source_delete(predicate=f"t._day = '{replace_day}'")
+    m.execute()
 
 
 # ---------- reading partner files ----------
@@ -94,10 +99,13 @@ def _flatten_encounter(rec: dict) -> dict:
             "end": period.get("end")}
 
 
-def read_records(path: Path, fmt: str) -> tuple[list[str], list[dict], list[dict]]:
-    """Return (columns, good records, bad rows). Values stay as text here."""
+def read_records(path: Path, fmt: str) -> tuple[list[str], list[dict], list[dict], list[str]]:
+    """Return (columns, good records, bad rows, raw records for bronze). Values stay as text here.
+
+    The raw list has one entry per record in the file, readable or not, so bronze keeps everything.
+    """
     text = path.read_text()
-    good, bad = [], []
+    good, bad, raw = [], [], []
     if fmt == "csv":
         reader = csv.reader(io.StringIO(text))
         header = next(reader, [])
@@ -106,18 +114,22 @@ def read_records(path: Path, fmt: str) -> tuple[list[str], list[dict], list[dict
                 continue
             if len(row) != len(header):
                 bad.append({"line": n, "fields": len(row), "expected": len(header), "text": ",".join(row)[:120]})
+                raw.append(json.dumps({"_unreadable": row}))
                 continue
-            good.append(dict(zip(header, row)))
-        return header, good, bad
+            rec = dict(zip(header, row))
+            good.append(rec)
+            raw.append(json.dumps(rec))
+        return header, good, bad, raw
     for n, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
             continue
+        raw.append(line)  # the original JSON line, nesting and all
         try:
             good.append(_flatten_encounter(json.loads(line)))
         except (json.JSONDecodeError, AttributeError) as e:
             bad.append({"line": n, "error": str(e), "text": line[:120]})
     cols = list(good[0]) if good else []
-    return cols, good, bad
+    return cols, good, bad, raw
 
 
 _DTYPES = {"String": pl.String, "Float64": pl.Float64, "Int64": pl.Int64, "Date": pl.Date}
@@ -246,8 +258,8 @@ class Pipeline:
             log.event("batch.skip", partner=c.partner, day=day, reason="already loaded, file unchanged")
             return BatchResult(c.partner, day, "skipped", int(done["rows"][0]), reason="already loaded")
 
-        cols, good, bad = with_retries(lambda: read_records(f, c.fmt), log, f"read {f.name}")
-        self.write_bronze(c, day, f, file_hash, good)  # bronze keeps the file exactly as it came
+        cols, good, bad, raw_records = with_retries(lambda: read_records(f, c.fmt), log, f"read {f.name}")
+        self.write_bronze(c, day, f, file_hash, raw_records)  # every record as it came, readable or not
         cols, good, notes = prepare(cols, good, opts)
         for n in notes:
             log.event("config.applied", partner=c.partner, day=day, detail=n)
@@ -274,18 +286,21 @@ class Pipeline:
         log.event("batch.end", partner=c.partner, day=day, status="ok", rows=raw.height, merged=rows)
         return BatchResult(c.partner, day, "ok", raw.height, [x.as_dict() for x in checks])
 
-    def write_bronze(self, c: Contract, day: str, f: Path, file_hash: str, good: list[dict]) -> None:
-        df = pl.DataFrame({"_day": [day] * len(good), "_file": [f.name] * len(good),
-                           "_file_hash": [file_hash] * len(good), "_row": list(range(1, len(good) + 1)),
-                           "_ingested_at": [now_iso()] * len(good), "raw": [json.dumps(r) for r in good]},
+    def write_bronze(self, c: Contract, day: str, f: Path, file_hash: str, records: list[str]) -> None:
+        n = len(records)
+        df = pl.DataFrame({"_day": [day] * n, "_file": [f.name] * n, "_file_hash": [file_hash] * n,
+                           "_row": list(range(1, n + 1)), "_ingested_at": [now_iso()] * n, "raw": records},
                           schema={"_day": pl.String, "_file": pl.String, "_file_hash": pl.String,
                                   "_row": pl.Int64, "_ingested_at": pl.String, "raw": pl.String})
         _replace_day(df, self.p.table("bronze", c.partner), "_day", day)
-        self.log.event("bronze.written", partner=c.partner, day=day, rows=len(good))
+        self.log.event("bronze.written", partner=c.partner, day=day, rows=n)
 
     def quarantine(self, c: Contract, day: str, raw: pl.DataFrame) -> pl.DataFrame:
         empty = pl.col("patient_id").is_null() | (pl.col("patient_id") == "")
         q = raw.filter(empty)
+        qpath = self.p.table("quarantine", c.partner)
+        if not q.height and _exists(qpath):  # a clean resend: clear the day's old quarantine rows
+            DeltaTable(qpath).delete(f"_day = '{day}'")
         if q.height:
             out = q.with_columns(pl.lit(day).alias("_day"), pl.lit("no patient_id").alias("_reason"),
                                  pl.lit(now_iso()).alias("_at")).select(
@@ -320,7 +335,8 @@ class Pipeline:
     def write_silver(self, c: Contract, day: str, file_hash: str, typed: pl.DataFrame) -> int:
         latest = (typed.sort(c.updated_col).unique(subset=[c.key], keep="last", maintain_order=True)
                   .with_columns(pl.lit(day).alias("_day"), pl.lit(file_hash).alias("_file_hash")))
-        with_retries(lambda: _merge(latest, self.p.table("silver", c.dataset), [c.key], c.updated_col),
+        with_retries(lambda: _merge(latest, self.p.table("silver", c.dataset), [c.key], c.updated_col,
+                                    replace_day=day if c.day_scoped else None),
                      self.log, f"merge silver.{c.dataset}")
         self.log.event("silver.merged", partner=c.partner, day=day, dataset=c.dataset, rows=latest.height)
         return latest.height

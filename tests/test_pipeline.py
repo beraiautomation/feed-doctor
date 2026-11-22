@@ -136,3 +136,49 @@ def test_blank_lines_are_ignored(home):
     f = home.file_for("riverlab", START, "csv")
     f.write_text(f.read_text() + "\n\n")
     assert main(["run", "--date", START]) == 0
+
+
+def test_resend_with_fewer_rows_removes_the_dropped_rows(home):
+    assert main(["run"]) == 0
+    f = home.file_for("riverlab", LAST, "csv")
+    lines = f.read_text().splitlines()
+    f.write_text("\n".join(lines[:-10]) + "\n")  # the partner withdraws 10 results
+    assert main(["run"]) == 0
+    assert table(home, "silver/labs").filter(pl.col("_day") == LAST).height == LABS_PER_DAY - 10
+    assert table(home, "silver/labs").height == DAYS * LABS_PER_DAY - 10, "other days must not change"
+
+
+def test_patients_are_never_removed_by_a_smaller_file(home):
+    assert main(["run"]) == 0
+    before = table(home, "silver/patients").height
+    f = home.file_for("northside", LAST, "csv")
+    lines = f.read_text().splitlines()
+    f.write_text("\n".join(lines[:-5]) + "\n")
+    assert main(["run"]) == 0
+    assert table(home, "silver/patients").height == before
+
+
+def test_bronze_keeps_unreadable_rows(home):
+    f = home.file_for("northside", START, "csv")
+    f.write_text(f.read_text() + "BROKEN,ROW\n")
+    assert main(["run", "--date", START]) == 1
+    bronze = table(home, "bronze/northside").filter(pl.col("_day") == START)
+    assert bronze.height == 201 and bronze["raw"].str.contains("_unreadable").sum() == 1
+
+
+def test_quarantine_is_cleared_when_a_clean_file_arrives(home):
+    from feed_doctor import config as cfgmod
+    cfgmod.save(home.home, cfgmod.merge(cfgmod.load(home.home),
+                                        {"partners": {"metroclinic": {"quarantine_null_patient": True}}}))
+    main(["inject", "null_ids", "--date", LAST])
+    assert main(["run"]) == 0
+    q = table(home, "quarantine/metroclinic")
+    assert q.filter(pl.col("_day") == LAST).height > 0
+    generate(home, __import__("datetime").date.fromisoformat(START), DAYS)  # clean resend
+    assert main(["run"]) == 0
+    assert table(home, "quarantine/metroclinic").filter(pl.col("_day") == LAST).height == 0
+
+
+def test_bad_dates_are_rejected(home):
+    with pytest.raises(SystemExit):
+        main(["run", "--date", "2026-11-04' OR '1'='1"])
