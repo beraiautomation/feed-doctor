@@ -3,7 +3,7 @@
 A small healthcare data lakehouse that breaks on purpose, and an AI agent that finds out why.
 
 Three fake partners send daily EMR files. A pipeline loads them through bronze, silver and gold
-Delta tables. You can break any partner file in 8 realistic ways, and the pipeline has to catch it
+Delta tables. You can break any partner file in 9 realistic ways, and the pipeline has to catch it
 before bad data reaches the tables people use.
 
 All data is synthetic. No real patient data is used anywhere.
@@ -14,8 +14,8 @@ All data is synthetic. No real patient data is used anywhere.
 |---|---|---|
 | 1 | Pipeline, data-quality checks, fault injector | **done** |
 | 2 | Triage agent + eval on labeled incidents | **done** |
-| 3 | CI/CD, Kubernetes (kind), Terraform | planned |
-| 4 | Small React dashboard | planned |
+| 3 | Run the LLM agent on all 28 incidents and publish the report | next |
+| 4 | Run the agent eval in CI on every change | planned |
 
 ## Quick start
 
@@ -213,7 +213,7 @@ hundred, so use Ollama for full runs, or `--only <incident-id>` on OpenRouter.
 ## Tests
 
 ```bash
-pytest -q      # 81 tests, about 90 seconds
+pytest -q      # 82 tests, about 2 minutes
 ruff check .
 ```
 

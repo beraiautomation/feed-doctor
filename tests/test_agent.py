@@ -269,3 +269,16 @@ def test_read_config_reports_last_good_load_per_partner(built):
     out = json.loads(Tools(built("cfg-wrong-timezone")).read_config())
     times = out["last_successful_load_by_partner"]
     assert times["riverlab"] < out["config_file_last_changed"] < times["northside"]
+
+
+def test_mismatch_count_compares_values_not_just_keys():
+    import polars as pl
+
+    from feed_doctor.evaluate import _rows_not_in
+
+    want = pl.DataFrame({"result_id": ["a", "b", "c"], "value": [1.0, 2.0, None]})
+    same = want.clone()
+    wrong = want.with_columns(pl.col("value").fill_null(0.0) + 100)
+    assert _rows_not_in(same, want) == 0          # nulls count as equal
+    assert _rows_not_in(wrong, want) == 3         # same keys, every value wrong
+    assert _rows_not_in(wrong.drop("value"), want) == 3  # column missing: nothing matches

@@ -71,6 +71,14 @@ def _no_patient_ids(p: Paths, day: str) -> set[str]:
     return out
 
 
+def _rows_not_in(got: pl.DataFrame, want: pl.DataFrame) -> int:
+    """Count loaded rows that have no identical row (all columns) in the clean feed."""
+    cols = [c for c in want.columns if c in got.columns]
+    if len(cols) != len(want.columns) or len(cols) != len(got.columns):
+        return got.height
+    return got.select(cols).join(want.select(cols), on=cols, how="anti", nulls_equal=True).height
+
+
 def data_matches(fixed: Paths, twin: Paths, broken: Paths, partner: str, day: str) -> tuple[bool, str]:
     got, want = silver_rows(fixed, partner, day), silver_rows(twin, partner, day)
     if got is None or want is None:
@@ -81,7 +89,7 @@ def data_matches(fixed: Paths, twin: Paths, broken: Paths, partner: str, day: st
     if got.height != want.height:
         return False, f"{got.height} rows loaded, expected {want.height}"
     if not got.equals(want):
-        diff = got.join(want, on=CONTRACTS[partner].key, how="anti").height
+        diff = _rows_not_in(got, want)
         return False, f"row values differ from the clean feed ({diff} rows don't match)"
     return True, ""
 
