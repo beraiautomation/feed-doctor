@@ -94,9 +94,9 @@ Every result goes to `runs/<run_id>/events.jsonl`, one JSON object per line:
 
 ```json
 {"level": "error", "event": "dq", "partner": "riverlab", "day": "2026-11-08",
- "check": "time.window.collected_at", "status": "fail", "metric": 0.1467, "threshold": 0.02,
- "detail": "22 rows have collected_at outside 2026-11-08 (UTC)",
- "sample": ["2026-11-09 00:52:51+00:00", "2026-11-09 02:51:32+00:00", "2026-11-09 00:07:44+00:00"]}
+ "check": "time.window.collected_at", "status": "fail", "metric": 0.2667, "threshold": 0.02,
+ "detail": "40 rows have collected_at outside 2026-11-08 (UTC)",
+ "sample": ["2026-11-07 23:55:46+00:00", "2026-11-07 23:17:41+00:00", "2026-11-07 21:33:32+00:00"]}
 ```
 
 These logs are what the agent reads.
